@@ -3,6 +3,8 @@
 Enter a trip, a departure time and a load weight. The app compares three routes using the weather
 the truck will meet **when it gets to each point**, and recommends the safest one.
 
+**Live app:** https://weather-aware-truck-routing-blush-six.vercel.app
+
 React, TypeScript and MapLibre in the browser. Django REST Framework on the server. No API keys and no database.
 
 ## Run it
@@ -13,7 +15,7 @@ You need Python 3.12+ and Node 22+.
 # Terminal 1
 cd backend
 python -m venv .venv
-.venv/bin/pip install -r requirements.txt         # Windows: .venv\Scripts\pip
+.venv/bin/pip install -r ../requirements.txt       # Windows: .venv\Scripts\pip
 DJANGO_DEBUG=1 .venv/bin/python manage.py runserver   # PowerShell: $env:DJANGO_DEBUG=1 first
 
 # Terminal 2
