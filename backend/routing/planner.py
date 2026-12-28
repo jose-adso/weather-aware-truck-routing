@@ -7,6 +7,7 @@ from math import ceil, cos, radians
 from .geo import MI_PER_DEG, distance_mi, interpolate, point_beside
 from .providers import NoRouteError, cell, fetch_forecasts, fetch_paths
 from .risk import HIGH, LEVELS, NO_TRAVEL, SEVERE, classify, scores
+from .text import both
 
 ROUTES = 3
 FORECAST_HOURS = 48
@@ -27,7 +28,10 @@ def plan_trip(origin, destination, departure, load_lb, interval_mi):
     marks = [checkpoint_miles(path.miles[-1], interval_mi) for path in paths]
     if sum(map(len, marks)) > MAX_CHECKPOINTS:
         wider = "25" if interval_mi == 10 else "50"
-        raise TripError(f"This trip is too long to check every {interval_mi} miles. Choose {wider}.")
+        raise TripError(both(
+            f"El viaje es muy largo para revisarlo cada {interval_mi} millas. Elige {wider}.",
+            f"This trip is too long to check every {interval_mi} miles. Choose {wider}.",
+        ))
 
     stops = [
         [(m, interpolate(p.miles, p.hours, m), point_at(p, m)) for m in miles]
@@ -65,11 +69,11 @@ def find_paths(origin, destination):
     """Three distinct paths. OSRM often knows only one on long trips, so detour through
     points beside the direct line until there are three worth comparing."""
     if distance_mi(origin, destination) < 1:
-        raise TripError("Origin and destination are the same place.")
+        raise TripError(both("El origen y el destino son el mismo lugar.", "Origin and destination are the same place."))
     try:
         candidates = fetch_paths([origin, destination], alternatives=3)
     except NoRouteError as error:
-        raise TripError("There is no road between those two places.") from error
+        raise TripError(both("No hay carretera entre esos dos lugares.", "There is no road between those two places.")) from error
     candidates.sort(key=lambda p: p.hours[-1])
     fastest = candidates[0].hours[-1]
     size = max(candidates[0].miles[-1] / 150, 0.05)
@@ -209,11 +213,11 @@ def preference(route):
 
 
 CRITERIA = (
-    ("fewer No Travel miles", lambda v: f"{v:g} mi"),
-    ("fewer Severe miles", lambda v: f"{v:g} mi"),
-    ("fewer High miles", lambda v: f"{v:g} mi"),
-    ("a lower average risk", lambda v: f"{v:.2f} out of 4"),
-    ("a shorter travel time", lambda v: f"{int(v * 60 + 0.5) // 60}h {int(v * 60 + 0.5) % 60:02d}m"),
+    ("menos millas de No viajar", "fewer No Travel miles", lambda v: f"{v:g} mi"),
+    ("menos millas de riesgo Severo", "fewer Severe miles", lambda v: f"{v:g} mi"),
+    ("menos millas de riesgo Alto", "fewer High miles", lambda v: f"{v:g} mi"),
+    ("menor riesgo promedio", "a lower average risk", lambda v: f"{v:.2f}"),
+    ("menor tiempo de viaje", "a shorter travel time", lambda v: f"{int(v * 60 + 0.5) // 60}h {int(v * 60 + 0.5) % 60:02d}m"),
 )
 
 
@@ -222,17 +226,23 @@ def recommend(routes):
     best = routes[0]
     blocked = best["miles_by_level"][NO_TRAVEL] > 0
     if blocked:
-        reason = (
+        exposed = f"{best['miles_by_level'][NO_TRAVEL]:g} mi"
+        reason = both(
+            "Todas las rutas cruzan clima de No viajar a la hora en que pasarías. "
+            f"Cambia la salida. La ruta A es la menos expuesta ({exposed}).",
             "Every route crosses No Travel weather at the time you would get there. "
-            f"Change the departure. Route A is the least exposed ({best['miles_by_level'][NO_TRAVEL]:g} mi)."
+            f"Change the departure. Route A is the least exposed ({exposed}).",
         )
         return {"route_id": None, "reason": reason}
-    reason = "It is the only route available."
+    reason = both("Es la única ruta disponible.", "It is the only route available.")
     if len(routes) > 1:
-        reason = "It ties with route B on every criterion."
-        for (name, show), ours, theirs in zip(CRITERIA, preference(best), preference(routes[1])):
+        reason = both("Empata con la ruta B en todos los criterios.", "It ties with route B on every criterion.")
+        for (spanish, english, show), ours, theirs in zip(CRITERIA, preference(best), preference(routes[1])):
             if ours != theirs:
-                reason = f"It has {name} than route B: {show(ours)} against {show(theirs)}."
+                reason = both(
+                    f"Tiene {spanish} que la ruta B: {show(ours)} contra {show(theirs)}.",
+                    f"It has {english} than route B: {show(ours)} against {show(theirs)}.",
+                )
                 break
     return {"route_id": best["id"], "reason": reason}
 

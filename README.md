@@ -58,6 +58,7 @@ Tests: `python manage.py test` in `backend` (also with `DJANGO_DEBUG=1`), `npm t
   truck bans are not checked. A production version needs a truck routing engine.
 - ETAs are driving time only. They do not include rest breaks or hours-of-service rules.
 - The heatmap blends between forecast points, so it can look softer than the exact value at a checkpoint.
+- The interface is in Spanish, with the English text beside it in quotes.
 - Times are shown in the browser's time zone.
 - The free APIs have rate limits. Trips needing over 480 checkpoints must use a wider interval.
 

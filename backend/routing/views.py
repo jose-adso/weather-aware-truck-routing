@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from .planner import TripError, plan_trip
 from .providers import UpstreamError, search_places
+from .text import both
 
 MAX_DAYS_AHEAD = 10  # The trip itself must also fit inside the 16-day forecast.
 
@@ -26,9 +27,12 @@ class PlanSerializer(serializers.Serializer):
         value = value.astimezone(timezone.utc)
         now = datetime.now(timezone.utc)
         if value < now - timedelta(hours=1):
-            raise serializers.ValidationError("Choose a departure in the future.")
+            raise serializers.ValidationError(both("Elige una salida futura.", "Choose a departure in the future."))
         if value > now + timedelta(days=MAX_DAYS_AHEAD):
-            raise serializers.ValidationError(f"Choose a departure within {MAX_DAYS_AHEAD} days.")
+            raise serializers.ValidationError(both(
+                f"Elige una salida dentro de los próximos {MAX_DAYS_AHEAD} días.",
+                f"Choose a departure within {MAX_DAYS_AHEAD} days.",
+            ))
         return value
 
 

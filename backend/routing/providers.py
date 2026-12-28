@@ -11,12 +11,14 @@ from django.core.cache import cache
 
 from .geo import interpolate
 from .risk import Weather
+from .text import both
 
 PHOTON_URL = "https://photon.komoot.io/api/"
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving/"
 METEO_URL = "https://api.open-meteo.com/v1/forecast"
 HEADERS = {"User-Agent": "weather-aware-truck-routing/1.0"}
 METERS_PER_MILE = 1609.344
+ROUTING_FAILED = both("Falló el servicio de rutas. Inténtalo de nuevo.", "The routing service failed. Try again.")
 TRUCK_MAX_MPH = 65  # OSRM's public server models a car; trucks are commonly governed near 65.
 
 
@@ -43,9 +45,15 @@ def _get(url, params, service, timeout=25):
     try:
         response = requests.get(url, params=params, headers=HEADERS, timeout=timeout)
     except requests.RequestException as error:
-        raise UpstreamError(f"The {service} service did not respond. Try again.") from error
+        raise UpstreamError(both(
+            f"El servicio de {service[0]} no respondió. Inténtalo de nuevo.",
+            f"The {service[1]} service did not respond. Try again.",
+        )) from error
     if response.status_code == 429:
-        raise UpstreamError(f"The free {service} service is busy. Wait a minute and try again.")
+        raise UpstreamError(both(
+            f"El servicio gratuito de {service[0]} está ocupado. Espera un minuto e inténtalo de nuevo.",
+            f"The free {service[1]} service is busy. Wait a minute and try again.",
+        ))
     return response
 
 
@@ -59,11 +67,14 @@ def search_places(query):
     response = _get(
         PHOTON_URL,
         {"q": query, "limit": 6, "lang": "en", "lat": 39.8, "lon": -98.6, "zoom": 4},
-        "address search",
+        ("direcciones", "address search"),
         timeout=8,
     )
     if not response.ok:
-        raise UpstreamError("The address search service failed. Try again.")
+        raise UpstreamError(both(
+            "Falló la búsqueda de direcciones. Inténtalo de nuevo.",
+            "The address search service failed. Try again.",
+        ))
     places = []
     for feature in response.json()["features"]:
         p = feature["properties"]
@@ -101,15 +112,15 @@ def fetch_paths(stops, alternatives=0):
         "annotations": "duration,distance",
         "continue_straight": "true",
     }
-    response = _get(OSRM_URL + coordinates, params, "routing")
+    response = _get(OSRM_URL + coordinates, params, ("rutas", "routing"))
     try:
         body = response.json()
     except ValueError as error:
-        raise UpstreamError("The routing service failed. Try again.") from error
+        raise UpstreamError(ROUTING_FAILED) from error
     if body.get("code") in ("NoRoute", "NoSegment"):
         raise NoRouteError
     if body.get("code") != "Ok":
-        raise UpstreamError("The routing service failed. Try again.")
+        raise UpstreamError(ROUTING_FAILED)
     paths = [_to_path(route) for route in body["routes"]]
     cache.set(key, paths, 6 * 3600)
     return paths
@@ -125,7 +136,10 @@ def _to_path(route):
             hours.append(hours[-1] + max(seconds / 3600, segment / TRUCK_MAX_MPH))
     points = [tuple(c) for c in route["geometry"]["coordinates"]]
     if len(points) != len(miles):
-        raise UpstreamError("The routing service returned inconsistent data.")
+        raise UpstreamError(both(
+            "El servicio de rutas devolvió datos incoherentes.",
+            "The routing service returned inconsistent data.",
+        ))
     return Path(points, miles, hours)
 
 
@@ -186,10 +200,13 @@ def _fetch_batch(cells, start, end):
             "start_hour": f"{start:%Y-%m-%dT%H:00}",
             "end_hour": f"{end:%Y-%m-%dT%H:00}",
         },
-        "weather",
+        ("clima", "weather"),
     )
     if not response.ok:
-        raise UpstreamError("The weather service rejected the request. Try another departure time.")
+        raise UpstreamError(both(
+            "El servicio de clima rechazó la consulta. Prueba otra hora de salida.",
+            "The weather service rejected the request. Try another departure time.",
+        ))
     body = response.json()
     return [_to_forecast(entry["hourly"]) for entry in (body if isinstance(body, list) else [body])]
 
@@ -197,6 +214,9 @@ def _fetch_batch(cells, start, end):
 def _to_forecast(hourly):
     # Never treat a gap as calm weather.
     if any(value is None for field in FIELDS for value in hourly[field]):
-        raise UpstreamError("The forecast is incomplete for those dates. Choose an earlier departure.")
+        raise UpstreamError(both(
+            "El pronóstico está incompleto para esas fechas. Elige una salida más cercana.",
+            "The forecast is incomplete for those dates. Choose an earlier departure.",
+        ))
     rain = [a + b for a, b in zip(hourly["rain"], hourly["showers"])]
     return Forecast(hourly["time"], hourly["wind_speed_10m"], rain, hourly["snowfall"])

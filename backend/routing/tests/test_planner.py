@@ -55,6 +55,7 @@ class RecommendationTests(SimpleTestCase):
 
     def test_reason_names_the_deciding_criterion(self):
         result = planner.recommend([route(severe=0, high=5), route(severe=12, high=0)])
+        self.assertIn("menos millas de riesgo Severo que la ruta B: 0 mi contra 12 mi", result["reason"])
         self.assertIn("fewer Severe miles than route B: 0 mi against 12 mi", result["reason"])
 
 

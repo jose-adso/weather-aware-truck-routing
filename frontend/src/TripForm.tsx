@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 import type { Place, Trip } from "./api";
 import { PlaceInput } from "./PlaceInput";
+import { Both, both } from "./text";
 
 const HOUR = 3_600_000;
 
@@ -24,7 +25,7 @@ export const TripForm = memo(function TripForm({ busy, onSubmit }: Props) {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!origin || !destination) {
-      setError("Pick the origin and the destination from the suggestions.");
+      setError(both("Elige el origen y el destino de las sugerencias.", "Pick the origin and the destination from the suggestions."));
       return;
     }
     setError("");
@@ -39,11 +40,11 @@ export const TripForm = memo(function TripForm({ busy, onSubmit }: Props) {
 
   return (
     <form className="trip" onSubmit={submit}>
-      <PlaceInput label="Origin" value={origin} onChange={setOrigin} />
-      <PlaceInput label="Destination" value={destination} onChange={setDestination} />
+      <PlaceInput label={{ es: "Origen", en: "Origin" }} value={origin} onChange={setOrigin} />
+      <PlaceInput label={{ es: "Destino", en: "Destination" }} value={destination} onChange={setDestination} />
       <div className="pair">
         <div className="field">
-          <label htmlFor="departure">Departure (your time)</label>
+          <label htmlFor="departure"><Both es="Salida (tu hora)" en="Departure, your time" /></label>
           <input
             id="departure"
             type="datetime-local"
@@ -55,13 +56,13 @@ export const TripForm = memo(function TripForm({ busy, onSubmit }: Props) {
           />
         </div>
         <div className="field">
-          <label htmlFor="load">Load weight (lb)</label>
+          <label htmlFor="load"><Both es="Carga (lb)" en="Load weight" /></label>
           <input id="load" type="number" required min={0} max={150000} step={1} value={load} onChange={(e) => setLoad(e.target.value)} />
         </div>
       </div>
       <div className="submit-row">
         <fieldset className="segmented">
-          <legend>Check weather every</legend>
+          <legend><Both es="Revisar el clima cada" en="Check weather every" /></legend>
           {[10, 25, 50].map((miles) => (
             <label key={miles}>
               <input type="radio" name="interval" checked={interval === miles} onChange={() => setInterval(miles)} />
@@ -69,7 +70,7 @@ export const TripForm = memo(function TripForm({ busy, onSubmit }: Props) {
             </label>
           ))}
         </fieldset>
-        <button type="submit" disabled={busy}>{busy ? "Comparing…" : "Compare routes"}</button>
+        <button type="submit" disabled={busy}>{busy ? <Both es="Comparando…" en="Comparing…" /> : <Both es="Comparar rutas" en="Compare routes" />}</button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
     </form>

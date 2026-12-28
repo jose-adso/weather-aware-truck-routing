@@ -3,10 +3,12 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, useState } from "react";
 import type { Checkpoint, Plan, Route } from "./api";
 import { HeatField, type Layer } from "./heatField";
-import { describe, duration, formatClock, formatMoment, LEVELS } from "./risk";
+import { describe, duration, formatClock, formatMoment, levelName, LEVELS } from "./risk";
+import { Both, both } from "./text";
 
 setWorkerUrl(workerUrl);
 
+const HAZARDS = { wind: ["viento", "wind"], rain: ["lluvia", "rain"], snow: ["nieve", "snow"] } as const;
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 const RISK_COLOR = ["match", ["get", "level"], ...LEVELS.flatMap(({ color }, i) => [i, color]), "#888"] as never;
 const SELECTED = ["get", "selected"] as never;
@@ -35,7 +37,14 @@ export function RouteMap({ plan, selectedId, hour, layer, focus, onSelect }: Pro
     try {
       instance = new MapLibre({
         container: container.current!, style: STYLE, center: [-98.6, 39.6], zoom: 3.4,
-        attributionControl: { compact: true, customAttribution: "Routes: OSRM. Weather: Open-Meteo. Places: Photon." },
+        attributionControl: { compact: true, customAttribution: 'Rutas "Routes": OSRM. Clima "Weather": Open-Meteo. Lugares "Places": Photon.' },
+        locale: {
+          "NavigationControl.ZoomIn": both("Acercar", "Zoom in"),
+          "NavigationControl.ZoomOut": both("Alejar", "Zoom out"),
+          "Popup.Close": both("Cerrar", "Close"),
+          "AttributionControl.ToggleAttribution": both("Mostrar créditos", "Toggle attribution"),
+          "Map.Title": both("Mapa", "Map"),
+        },
       });
     } catch {
       setFailed(true); // No WebGL. The routes and the table still work.
@@ -48,7 +57,7 @@ export function RouteMap({ plan, selectedId, hour, layer, focus, onSelect }: Pro
     });
     const el = document.createElement("div");
     el.className = "truck";
-    el.setAttribute("aria-label", "Truck position");
+    el.setAttribute("aria-label", both("Posición del camión", "Truck position"));
     truck.current = new Marker({ element: el });
     popup.current = new Popup({ offset: 12, maxWidth: "260px" });
     return () => {
@@ -98,11 +107,11 @@ export function RouteMap({ plan, selectedId, hour, layer, focus, onSelect }: Pro
       const el = document.createElement("button");
       el.type = "button";
       el.className = route.id === selectedId ? "route-label on" : "route-label";
-      const summary = `${route.id}  ${duration(route.duration_h)}, ${LEVELS[route.worst_level].name}`;
+      const summary = `${route.id}  ${duration(route.duration_h)}, ${levelName(route.worst_level)}`;
       el.textContent = isRoomy(map) ? summary : route.id;
-      el.setAttribute("aria-label", `Select route ${summary}`);
+      el.setAttribute("aria-label", `${both("Elegir ruta", "Select route")} ${summary}`);
       el.style.borderColor = LEVELS[route.worst_level].color;
-      el.title = `${Math.round(route.distance_mi)} mi, arrives ${formatMoment(route.arrival)}`;
+      el.title = `${Math.round(route.distance_mi)} mi, ${both("llega", "arrives")} ${formatMoment(route.arrival)}`;
       el.onclick = () => onSelect(route.id);
       return new Marker({ element: el }).setLngLat(clearestPoint(route, plan.routes)).addTo(map);
     });
@@ -160,7 +169,7 @@ export function RouteMap({ plan, selectedId, hour, layer, focus, onSelect }: Pro
   return (
     <>
       <div ref={container} className="map" />
-      {failed && <p className="map-failed">This browser cannot draw the map. The route comparison still works.</p>}
+      {failed && <p className="map-failed"><Both es="Este navegador no puede mostrar el mapa. La comparación de rutas sí funciona." en="This browser cannot draw the map. The route comparison still works." /></p>}
     </>
   );
 }
@@ -253,11 +262,15 @@ function positionAt(route: Route, hour: number): [number, number] {
 
 function popupContent(c: Checkpoint, routeId: string): HTMLElement {
   const box = document.createElement("div");
-  const cause = c.hazard ? ` because of ${c.hazard}` : "";
+  const [es, en] = c.hazard ? HAZARDS[c.hazard] : ["", ""];
+  const level = LEVELS[c.level];
+  const heading = c.hazard
+    ? both(`Riesgo: ${level.es}, por ${es}`, `${level.en} risk because of ${en}`)
+    : both(`Riesgo: ${level.es}`, `${level.en} risk`);
   for (const [tag, text] of [
-    ["strong", `${LEVELS[c.level].name} risk${cause}`],
-    ["p", `Route ${routeId}, mile ${Math.round(c.mile)}. ETA ${formatMoment(c.eta)}.`],
-    ["p", `${describe(c)}.`],
+    ["strong", heading],
+    ["p", `${both("Ruta", "Route")} ${routeId}, ${both("milla", "mile")} ${Math.round(c.mile)}. ${both("Llegada", "ETA")}: ${formatMoment(c.eta)}`],
+    ["p", describe(c)],
   ]) {
     const el = document.createElement(tag);
     el.textContent = text;

@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { type Place, searchPlaces } from "./api";
+import { Both, both } from "./text";
 
-type Props = { label: string; value: Place | null; onChange: (place: Place | null) => void };
+type Props = { label: { es: string; en: string }; value: Place | null; onChange: (place: Place | null) => void };
 
 export function PlaceInput({ label, value, onChange }: Props) {
   const id = useId();
@@ -21,7 +22,7 @@ export function PlaceInput({ label, value, onChange }: Props) {
         setOptions(places);
         setActive(0);
         setOpen(true);
-        setMessage(places.length ? "" : "No places found. Try a city and state.");
+        setMessage(places.length ? "" : both("No se encontraron lugares. Prueba con ciudad y estado.", "No places found. Try a city and state."));
       } catch (error) {
         if ((error as Error).name !== "AbortError") setMessage((error as Error).message);
       }
@@ -53,7 +54,7 @@ export function PlaceInput({ label, value, onChange }: Props) {
   const expanded = open && options.length > 0;
   return (
     <div className="field place">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}><Both {...label} /></label>
       <input
         id={id}
         role="combobox"
@@ -62,7 +63,7 @@ export function PlaceInput({ label, value, onChange }: Props) {
         aria-autocomplete="list"
         aria-activedescendant={expanded ? `${id}-${active}` : undefined}
         autoComplete="off"
-        placeholder="City or address"
+        placeholder={both("Ciudad o dirección", "City or address")}
         value={text}
         onChange={(e) => {
           typed.current = true;
@@ -75,7 +76,7 @@ export function PlaceInput({ label, value, onChange }: Props) {
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
       />
-      <ul id={`${id}-list`} role="listbox" aria-label={label} hidden={!expanded}>
+      <ul id={`${id}-list`} role="listbox" aria-label={both(label.es, label.en)} hidden={!expanded}>
         {options.map((place, i) => (
           <li
             key={place.label}

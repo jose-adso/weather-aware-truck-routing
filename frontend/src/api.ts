@@ -1,3 +1,5 @@
+import { both } from "./text";
+
 export type Place = { label: string; lon: number; lat: number };
 export type Hazard = "wind" | "rain" | "snow";
 
@@ -55,11 +57,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     response = await fetch(url, init);
   } catch (error) {
     if ((error as Error).name === "AbortError") throw error;
-    throw new Error("Could not reach the server. Check your connection and try again.");
+    throw new Error(both("No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.", "Could not reach the server. Check your connection and try again."));
   }
   const body = await response.json().catch(() => null);
-  if (response.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
-  if (!response.ok || !body) throw new Error(body?.error ?? "The server failed. Try again.");
+  if (response.status === 429) throw new Error(both("Demasiadas consultas. Espera un minuto e inténtalo de nuevo.", "Too many requests. Wait a minute and try again."));
+  if (!response.ok || !body) throw new Error(body?.error ?? both("Falló el servidor. Inténtalo de nuevo.", "The server failed. Try again."));
   return body as T;
 }
 
